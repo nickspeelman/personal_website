@@ -199,8 +199,9 @@
     <p class="intro">Aside is a private mood journal for Android. Note how you’re doing in a few seconds, add a thought if you’d like, then get on with your day.</p>
     <a class="learn-more" href="https://nickspeelman.com/aside">Learn more about Aside</a>
 
-    <!-- Replace the example action with your deployed Apps Script /exec URL. -->
-    <form method="post" action="https://script.google.com/macros/s/AKfycbwPevfs54x5i2N3CMX-a10tmi0Ji4X_rT0-G0mtAm2ptKBE5DfODGsh3oeWYxZpjeAU/exec">
+    <iframe name="signup-response" title="Signup response" sandbox="allow-scripts allow-same-origin" hidden></iframe>
+    <form id="signup" method="post" target="signup-response" action="https://script.google.com/macros/s/AKfycbwPevfs54x5i2N3CMX-a10tmi0Ji4X_rT0-G0mtAm2ptKBE5DfODGsh3oeWYxZpjeAU/exec">
+      <input type="hidden" name="requestId" value="">
       <label for="email">Join the early test</label>
       <input id="email" name="email" type="email" autocomplete="email"
              autocapitalize="none" spellcheck="false" maxlength="254" required
@@ -213,8 +214,57 @@
       </div>
 
       <p id="privacy" class="detail privacy">Your email will be stored in a Google Sheet only to manage tester access and contact you about your request.</p>
-      <button type="submit">Request tester access</button>
+      <button type="submit" disabled>Request tester access</button>
+      <noscript><p class="detail">Enable JavaScript to request tester access.</p></noscript>
     </form>
+    <p id="signup-status" role="status" aria-atomic="true"></p>
   </main>
+  <script>
+    const form = document.querySelector('#signup');
+    const button = form.querySelector('button');
+    const requestId = form.elements.namedItem('requestId');
+    const status = document.querySelector('#signup-status');
+    let timeout;
+
+    function finish(message) {
+      clearTimeout(timeout);
+      requestId.value = '';
+      button.disabled = false;
+      status.textContent = message;
+    }
+
+    form.addEventListener('submit', (event) => {
+      if (requestId.value) {
+        event.preventDefault();
+        return;
+      }
+      requestId.value = crypto.randomUUID();
+      button.disabled = true;
+      status.textContent = 'Sending your request…';
+      timeout = setTimeout(() => {
+        finish('I couldn’t confirm your request. You can try again.');
+      }, 30000);
+    });
+
+    window.addEventListener('message', (event) => {
+      const isAppsScript = /^https:\/\/(?:script\.google\.com|[a-z0-9-]+-script\.googleusercontent\.com|script\.googleusercontent\.com)$/.test(event.origin);
+      const result = event.data;
+      if (!isAppsScript || !requestId.value || result?.type !== 'aside-signup-result' ||
+          result.requestId !== requestId.value || typeof result.ok !== 'boolean') return;
+
+      if (result.ok) {
+        form.reset();
+        finish('Request received. If a testing spot is available, I’ll email you an invitation.');
+      } else {
+        finish('Your request couldn’t be saved. Check your email address and try again.');
+      }
+    });
+
+    if (location.origin === 'https://nickspeelman.com') {
+      button.disabled = false;
+    } else {
+      status.textContent = 'Open the live Aside signup page to request tester access.';
+    }
+  </script>
 </body>
 </html>
